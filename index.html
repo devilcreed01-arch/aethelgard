@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d0b14" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>Aethelgard v2 — L'Eredità della Cenere</title>
+  <style>
+    :root {
+      --bg: #0d0b14;
+      --panel: rgba(17, 14, 28, 0.94);
+      --border: #5b4b8a;
+      --accent: #f0b45a;
+      --text: #f4f0e8;
+      --muted: #a9a0c7;
+      --danger: #e05263;
+      --ok: #58d68d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; overflow: hidden; touch-action: none; }
+    #app { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 35%, #24193d 0%, #0d0b14 75%); }
+    canvas#game { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; image-rendering: crisp-edges; }
+    .hud-top { position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 10; flex-wrap: wrap; }
+    .pill { pointer-events: auto; background: var(--panel); border: 1.5px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 11px; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+    button { background: #241d3a; color: var(--text); border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 11px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    button:active { transform: scale(0.96); background: #362b57; }
+    button.accent { border-color: var(--accent); color: var(--accent); }
+    .overlay { position: fixed; inset: 0; background: rgba(9, 7, 15, 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; z-index: 20; overflow-y: auto; }
+    .overlay.hidden { display: none; }
+    .card { width: min(820px, 96vw); background: var(--panel); border: 2px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: 0 12px 36px rgba(0,0,0,0.65); }
+    h1 { margin: 0 0 4px; font-size: 19px; color: var(--accent); }
+    .sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .pick { text-align: left; padding: 10px; border-radius: 10px; background: #171326; border: 1.5px solid #3c3161; }
+    .pick.active { border-color: var(--accent); background: #2c2142; }
+    .pick strong { display: block; font-size: 12px; color: #fff; margin-bottom: 2px; }
+    .pick span { font-size: 11px; color: var(--muted); line-height: 1.25; display: block; }
+    .dialogue-box { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); background: var(--panel); border: 2px solid var(--accent); border-radius: 12px; padding: 12px 14px; z-index: 15; display: none; max-width: 840px; margin: 0 auto; }
+    .dialogue-box.show { display: block; }
+    .dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; font-size: 13px; }
+    .dlg-text { font-size: 13px; line-height: 1.45; min-height: 38px; }
+    .dlg-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .touch-controls { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 12; }
+    .touch-controls.hidden { display: none; }
+    .dpad { pointer-events: auto; display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 4px; }
+    .dpad button { padding: 0; font-size: 16px; background: rgba(28, 22, 46, 0.84); }
+    .actions { pointer-events: auto; display: flex; gap: 8px; }
+    .actions button { width: 64px; height: 64px; border-radius: 50%; font-size: 12px; background: rgba(36, 29, 58, 0.9); }
+    .battle-ui { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); background: var(--panel); border: 2px solid var(--border); border-radius: 12px; padding: 10px 12px; z-index: 16; display: none; max-width: 860px; margin: 0 auto; }
+    .battle-ui.show { display: block; }
+    .battle-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; align-items: center; }
+    .battle-cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .battle-log { font-size: 12px; line-height: 1.38; max-height: 92px; overflow-y: auto; }
+    .bars { display: flex; gap: 10px; font-size: 11px; margin-bottom: 6px; flex-wrap: wrap; }
+    .bar { min-width: 110px; }
+    .bar i { display: block; height: 7px; background: #29223d; border-radius: 4px; overflow: hidden; margin-top: 2px; }
+    .bar i b { display: block; height: 100%; background: var(--ok); }
+    .bar.mp i b { background: #5dade2; }
+    .bar.cor i b { background: var(--danger); }
+    .toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1.5px solid var(--accent); color: var(--accent); padding: 6px 14px; border-radius: 999px; font-size: 12px; z-index: 30; opacity: 0; transition: opacity .25s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" width="480" height="270"></canvas>
+
+  <div class="hud-top">
+    <div class="pill" id="hudStatus">Aethelgard v2</div>
+    <div class="pill">
+      <button id="btnBuild" type="button">Build / Evolvi</button>
+      <button id="btnSave" type="button">Salva</button>
+      <button id="btnReset" type="button">Reset</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Creazione -->
+  <div class="overlay" id="setupOverlay">
+    <div class="card">
+      <h1>AETHELGARD v2: L'Eredità della Cenere</h1>
+      <p class="sub">3 Mappe • Sprite con Aura • Evoluzione di Classe • 7 Finali + Vero Finale NG+</p>
+      <div style="font-size:12px;color:var(--accent);margin-bottom:6px;">1. Classe</div>
+      <div class="grid-2" id="classGrid"></div>
+      <div style="font-size:12px;color:var(--accent);margin-bottom:6px;">2. Potere "Cheat" Isekai</div>
+      <div class="grid-2" id="powerGrid"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="font-size:11px;color:var(--muted);" id="metaInfo"></div>
+        <div style="display:flex;gap:8px;">
+          <button id="btnContinue" type="button" style="display:none;">Continua</button>
+          <button class="accent" id="btnStart" type="button">Inizia Avventura</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Build / Equip / Evoluzione -->
+  <div class="overlay hidden" id="buildOverlay">
+    <div class="card">
+      <h1>Build, Reliquie & Evoluzione</h1>
+      <p class="sub" id="buildSummary"></p>
+      <div class="grid-2" id="gearList"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button id="btnEvoLight" type="button">Evolvi: Ordine / Luce</button>
+        <button id="btnEvoDark" type="button">Evolvi: Abisso / Cenere</button>
+        <button id="btnNGPlus" class="accent" type="button">Attiva New Game+</button>
+      </div>
+      <button id="btnCloseBuild" type="button">Chiudi</button>
+    </div>
+  </div>
+
+  <!-- Dialoghi -->
+  <div class="dialogue-box" id="dlgBox">
+    <div class="dlg-head">
+      <span id="dlgSpeaker">Lyra</span>
+      <button id="dlgSkip" type="button" style="padding:3px 8px;font-size:11px;">Avanti</button>
+    </div>
+    <div class="dlg-text" id="dlgText"></div>
+    <div class="dlg-choices" id="dlgChoices"></div>
+  </div>
+
+  <!-- Touch -->
+  <div class="touch-controls" id="touchControls">
+    <div class="dpad">
+      <div></div><button data-dir="up" type="button">▲</button><div></div>
+      <button data-dir="left" type="button">◀</button><button id="btnInteract" type="button" style="font-size:11px;border-color:var(--accent);color:var(--accent);">OK</button><button data-dir="right" type="button">▶</button>
+      <div></div><button data-dir="down" type="button">▼</button><div></div>
+    </div>
+    <div class="actions">
+      <button id="btnActionA" class="accent" type="button">A<br><span style="font-size:9px;">Aziona</span></button>
+    </div>
+  </div>
+
+  <!-- Combattimento -->
+  <div class="battle-ui" id="battleUI">
+    <div class="bars" id="battleBars"></div>
+    <div class="battle-grid">
+      <div class="battle-log" id="battleLog"></div>
+      <div class="battle-cmds">
+        <button id="cmdAtk" type="button">Attacco</button>
+        <button id="cmdSkill" type="button">Arte Classe</button>
+        <button id="cmdCheat" class="accent" type="button">Potere Isekai</button>
+        <button id="cmdHeal" type="button">Pozione (x<span id="potCount">2</span>)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SAVE_KEY = 'aethelgard_pwa_v2_save';
+  const META_KEY = 'aethelgard_pwa_v2_meta';
+
+  const CLASSES = {
+    runesword: { name: 'Spadaccino Runico', hp: 125, mp: 50, atk: 21, mag: 15, spd: 13, skill: 'Fendente Runico', color: '#6ec6ff', evoLight: 'Paladino Eclissi', evoDark: 'Cavaliere Cenere' },
+    abyss_mage: { name: "Mago dell'Abisso", hp: 95, mp: 85, atk: 12, mag: 27, spd: 12, skill: 'Lancia del Vuoto', color: '#b57edc', evoLight: 'Arcimago Astrale', evoDark: 'Necromante Vuoto' },
+    shadow_thief: { name: "Ladro d'Ombra", hp: 105, mp: 60, atk: 23, mag: 13, spd: 21, skill: 'Colpo Cieco', color: '#58d68d', evoLight: 'Lama Silente', evoDark: 'Spettro Gilda' },
+    alchemist: { name: 'Alchimista', hp: 110, mp: 75, atk: 15, mag: 21, spd: 15, skill: 'Fiala Corrosiva', color: '#f4d03f', evoLight: 'Saggio Sintetista', evoDark: 'Plague Doctor' }
+  };
+
+  const POWERS = {
+    analysis: { name: "Occhio dell'Analisi", desc: 'Critici mirati e verità nei dialoghi.', mpCost: 12 },
+    time_rewind: { name: 'Frattura Temporale', desc: 'Annulla il turno nemico e cura.', mpCost: 18 },
+    instant_craft: { name: 'Sintesi Istantanea', desc: 'Crea pozioni e esplosioni.', mpCost: 14 },
+    ether_devour: { name: "Divoratore d'Etere", desc: 'Assorbe MP; +Corruzione.', mpCost: 8 }
+  };
+
+  const RELICS = [
+    { id: 'none', name: 'Nessuna Reliquia', bonus: {}, aura: null },
+    { id: 'sun_seal', name: 'Sigillo Solare (+6 ATK)', bonus: { atk: 6 }, aura: '#ffd166' },
+    { id: 'void_eye', name: 'Occhio del Vuoto (+8 MAG)', bonus: { mag: 8 }, aura: '#c77dff' },
+    { id: 'ash_crown', name: 'Corona di Cenere (+25 HP)', bonus: { maxHp: 25, hp: 25 }, aura: '#e05263' }
+  ];
+
+  // 3 mappe collegate: 0=pavimento, 1=muro, 2=pilastro, 3=boss/sigillo, 4=portale destra, 5=portale sinistra
+  const MAPS = {
+    cathedral: {
+      name: 'Cattedrale di Vetro',
+      floor: '#1d182e', wall: '#3b325c',
+      toRight: 'abyss', toLeft: 'guild',
+      grid: [
+        [1,1,1,1,1,1,1,3,1,1,1,1,1,1,1],
+        [1,2,0,0,0,0,0,0,0,0,0,0,0,2,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [5,0,0,1,1,0,0,0,0,0,1,1,0,0,4],
+        [5,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,2,0,0,0,0,0,0,0,0,0,0,0,2,1],
+        [1,1,1,1,1,1,0,0,0,1,1,1,1,1,1]
+      ],
+      npcs: [
+        { id: 'lyra', name: 'Dea Lyra', x: 7, y: 2, color: '#ffe599', role: 'goddess' },
+        { id: 'kaelen', name: 'Kaelen', x: 11, y: 4, color: '#e05263', role: 'demon' }
+      ]
+    },
+    abyss: {
+      name: "Terre dell'Abisso",
+      floor: '#191224', wall: '#4d234a',
+      toLeft: 'cathedral',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,1,0,0,0,0,0,0,2,0,1],
+        [1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+        [5,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [5,0,0,1,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,2,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ],
+      npcs: [{ id: 'elder', name: 'Anziano dell’Abisso', x: 6, y: 3, color: '#ff758f', role: 'abyss' }]
+    },
+    guild: {
+      name: 'Città delle Gilde',
+      floor: '#17222b', wall: '#2d4b5e',
+      toRight: 'cathedral',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,2,0,0,0,0,0,0,0,0,0,0,0,2,1],
+        [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,0,1,0,0,0,0,0,0,0,1,0,0,1],
+        [1,2,0,0,0,0,0,0,0,0,0,0,0,2,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ],
+      npcs: [{ id: 'broker', name: 'Maestro del Sindacato', x: 7, y: 3, color: '#58d68d', role: 'guild' }]
+    }
+  };
+
+  const TILE = 32;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const meta = JSON.parse(localStorage.getItem(META_KEY) || '{"ngPlus":0,"endings":[]}');
+
+  const state = {
+    mode: 'setup',
+    mapId: 'cathedral',
+    classId: 'runesword',
+    evolved: null,
+    powerId: 'analysis',
+    relicId: 'none',
+    level: 1, exp: 0,
+    hp: 125, maxHp: 125, mp: 50, maxMp: 50,
+    atk: 21, mag: 15, spd: 13,
+    potions: 2, corruption: 0,
+    faction: { empire: 0, syndicate: 0, abyss: 0 },
+    flags: { truthFound: false, bossDefeated: false, relicClaimed: false },
+    player: { x: 7, y: 5, tick: 0 },
+    heldDirs: new Set(),
+    dialogue: null,
+    battle: null
+  };
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  function saveGame(silent = false) {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      mapId: state.mapId, classId: state.classId, evolved: state.evolved,
+      powerId: state.powerId, relicId: state.relicId,
+      level: state.level, exp: state.exp,
+      hp: state.hp, maxHp: state.maxHp, mp: state.mp, maxMp: state.maxMp,
+      atk: state.atk, mag: state.mag, spd: state.spd,
+      potions: state.potions, corruption: state.corruption,
+      faction: state.faction, flags: state.flags,
+      player: { x: state.player.x, y: state.player.y }
+    }));
+    if (!silent) toast('Salvato');
+  }
+
+  function loadGame() {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    try {
+      const d = JSON.parse(raw);
+      Object.assign(state, d);
+      state.player.tick = 0;
+      return true;
+    } catch { return false; }
+  }
+
+  function renderSetup() {
+    const cg = document.getElementById('classGrid');
+    const pg = document.getElementById('powerGrid');
+    cg.innerHTML = ''; pg.innerHTML = '';
+    Object.entries(CLASSES).forEach(([id, c]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pick' + (state.classId === id ? ' active' : '');
+      b.innerHTML = `<strong>${c.name}</strong><span>HP ${c.hp} • MP ${c.mp} • ${c.skill}</span>`;
+      b.onclick = () => { state.classId = id; renderSetup(); };
+      cg.appendChild(b);
+    });
+    Object.entries(POWERS).forEach(([id, p]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pick' + (state.powerId === id ? ' active' : '');
+      b.innerHTML = `<strong>${p.name}</strong><span>${p.desc}</span>`;
+      b.onclick = () => { state.powerId = id; renderSetup(); };
+      pg.appendChild(b);
+    });
+    document.getElementById('metaInfo').textContent = `NG+ Cycle: ${meta.ngPlus} • Finali sbloccati: ${meta.endings.length}/7`;
+    document.getElementById('btnContinue').style.display = localStorage.getItem(SAVE_KEY) ? 'inline-block' : 'none';
+  }
+
+  function startNewRun(keepNG = false) {
+    const c = CLASSES[state.classId];
+    const bonus = keepNG ? meta.ngPlus * 15 : 0;
+    state.mapId = 'cathedral'; state.evolved = null; state.relicId = 'none';
+    state.level = 1; state.exp = 0;
+    state.maxHp = state.hp = c.hp + bonus;
+    state.maxMp = state.mp = c.mp + Math.floor(bonus / 2);
+    state.atk = c.atk + Math.floor(bonus / 3);
+    state.mag = c.mag + Math.floor(bonus / 3);
+    state.spd = c.spd;
+    state.potions = 2 + meta.ngPlus;
+    state.corruption = 0;
+    state.faction = { empire: 0, syndicate: 0, abyss: 0 };
+    state.flags = { truthFound: false, bossDefeated: false, relicClaimed: false };
+    state.player = { x: 7, y: 5, tick: 0 };
+    document.getElementById('setupOverlay').classList.add('hidden');
+    state.mode = 'explore';
+    openDialogue([
+      { speaker: 'Dea Lyra', text: meta.ngPlus > 0 ? 'Ricordi l’eco di un altro ciclo... questa volta puoi sfidare la Bilancia.' : 'Benvenuto in Aethelgard. Esplora Abisso e Gilde o affronta il Sigillo.' }
+    ]);
+    saveGame(true);
+  }
+
+  function openBuild() {
+    state.mode = 'build';
+    const c = CLASSES[state.classId];
+    document.getElementById('buildSummary').textContent =
+      `Lv.${state.level} • ${state.evolved || c.name} • ATK ${state.atk} / MAG ${state.mag} / Corruzione ${state.corruption}%`;
+    const gl = document.getElementById('gearList');
+    gl.innerHTML = '';
+    RELICS.forEach(r => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pick' + (state.relicId === r.id ? ' active' : '');
+      b.innerHTML = `<strong>${r.name}</strong><span>Aura: ${r.aura || 'nessuna'}</span>`;
+      b.onclick = () => {
+        const prev = RELICS.find(x => x.id === state.relicId);
+        if (prev?.bonus.atk) state.atk -= prev.bonus.atk;
+        if (prev?.bonus.mag) state.mag -= prev.bonus.mag;
+        if (prev?.bonus.maxHp) state.maxHp -= prev.bonus.maxHp;
+        state.relicId = r.id;
+        if (r.bonus.atk) state.atk += r.bonus.atk;
+        if (r.bonus.mag) state.mag += r.bonus.mag;
+        if (r.bonus.maxHp) { state.maxHp += r.bonus.maxHp; state.hp = Math.min(state.maxHp, state.hp + r.bonus.maxHp); }
+        openBuild();
+      };
+      gl.appendChild(b);
+    });
+    document.getElementById('btnEvoLight').textContent = `Evolvi: ${c.evoLight}`;
+    document.getElementById('btnEvoDark').textContent = `Evolvi: ${c.evoDark}`;
+    document.getElementById('buildOverlay').classList.remove('hidden');
+  }
+
+  document.getElementById('btnBuild').onclick = () => { if (state.mode === 'explore') openBuild(); };
+  document.getElementById('btnCloseBuild').onclick = () => { document.getElementById('buildOverlay').classList.add('hidden'); state.mode = 'explore'; saveGame(true); };
+  document.getElementById('btnEvoLight').onclick = () => {
+    state.evolved = CLASSES[state.classId].evoLight;
+    state.mag += 6; state.maxHp += 15; state.hp = state.maxHp;
+    toast(`Evoluto in ${state.evolved}!`); openBuild();
+  };
+  document.getElementById('btnEvoDark').onclick = () => {
+    state.evolved = CLASSES[state.classId].evoDark;
+    state.atk += 7; state.corruption = Math.min(100, state.corruption + 25);
+    toast(`Evoluto in ${state.evolved}!`); openBuild();
+  };
+  document.getElementById('btnNGPlus').onclick = () => {
+    meta.ngPlus++; localStorage.setItem(META_KEY, JSON.stringify(meta));
+    document.getElementById('buildOverlay').classList.add('hidden');
+    startNewRun(true);
+  };
+
+  function openDialogue(lines, onDone) {
+    state.dialogue = { lines, idx: 0, onDone };
+    renderDialogue();
+  }
+
+  function renderDialogue() {
+    const box = document.getElementById('dlgBox');
+    const d = state.dialogue;
+    if (!d || d.idx >= d.lines.length) {
+      box.classList.remove('show'); state.dialogue = null;
+      if (d?.onDone) d.onDone();
+      return;
+    }
+    const line = d.lines[d.idx];
+    box.classList.add('show');
+    document.getElementById('dlgSpeaker').textContent = line.speaker;
+    document.getElementById('dlgText').textContent = line.text;
+    const chEl = document.getElementById('dlgChoices');
+    chEl.innerHTML = '';
+    if (line.choices) {
+      line.choices.forEach(ch => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = ch.label;
+        b.onclick = () => { ch.action(); d.idx++; renderDialogue(); };
+        chEl.appendChild(b);
+      });
+      document.getElementById('dlgSkip').style.display = 'none';
+    } else {
+      document.getElementById('dlgSkip').style.display = 'inline-block';
+    }
+  }
+  document.getElementById('dlgSkip').onclick = () => { if (state.dialogue) { state.dialogue.idx++; renderDialogue(); } };
+
+  function interact() {
+    if (state.mode !== 'explore') return;
+    const map = MAPS[state.mapId];
+    const npc = map.npcs.find(n => Math.hypot(n.x - state.player.x, n.y - state.player.y) <= 1.5);
+    if (npc) {
+      if (npc.role === 'demon') {
+        openDialogue([{
+          speaker: 'Kaelen',
+          text: state.powerId === 'analysis' ? '[Analisi] I Sigilli soffocano l’Abisso.' : 'I Sigilli sono dighe di mana.',
+          choices: [
+            { label: 'Alleati con l’Abisso', action: () => { state.faction.abyss += 2; state.flags.truthFound = true; } },
+            { label: 'Resta con l’Impero', action: () => { state.faction.empire += 2; } }
+          ]
+        }]);
+        return;
+      }
+      if (npc.role === 'guild') {
+        openDialogue([{
+          speaker: npc.name,
+          text: 'Un patto commerciale vale più di una spada.',
+          choices: [
+            { label: 'Patto (+2 Gilde, +1 Pozione)', action: () => { state.faction.syndicate += 2; state.potions++; } },
+            { label: 'Rifiuta', action: () => {} }
+          ]
+        }]);
+        return;
+      }
+      if (npc.role === 'abyss') {
+        if (!state.flags.relicClaimed) {
+          state.flags.relicClaimed = true; state.relicId = 'void_eye'; state.mag += 8;
+          openDialogue([{ speaker: npc.name, text: 'Prendi l’Occhio del Vuoto (+8 MAG). La verità è a nord.' }]);
+        } else {
+          openDialogue([{ speaker: npc.name, text: 'L’Abisso ricorda ogni evocato.' }]);
+        }
+        return;
+      }
+      openDialogue([{ speaker: npc.name, text: 'Il Sigillo attende.' }]);
+      return;
+    }
+    const tile = map.grid[state.player.y]?.[state.player.x];
+    if (tile === 3 && !state.flags.bossDefeated) {
+      const trueBoss = meta.ngPlus > 0 && state.flags.truthFound;
+      startBattle(trueBoss ? 'Lyra Vera Forma' : 'Custode del Sigillo', trueBoss ? 220 : 155, trueBoss ? 24 : 18);
+    }
+  }
+
+  function startBattle(name, hp, atk) {
+    state.mode = 'battle';
+    state.battle = { name, hp, maxHp: hp, atk, revealed: state.powerId === 'analysis', rewound: false };
+    document.getElementById('battleUI').classList.add('show');
+    document.getElementById('battleLog').innerHTML = `<div>• Scontro con ${name}!</div>`;
+    renderBattle();
+  }
+  function logB(m) { const el = document.getElementById('battleLog'); el.innerHTML = `<div>• ${m}</div>` + el.innerHTML; }
+  function renderBattle() {
+    const b = state.battle; if (!b) return;
+    document.getElementById('potCount').textContent = state.potions;
+    document.getElementById('battleBars').innerHTML = `
+      <div class="bar">HP ${state.hp}/${state.maxHp}<i><b style="width:${(state.hp/state.maxHp)*100}%"></b></i></div>
+      <div class="bar mp">MP ${state.mp}/${state.maxMp}<i><b style="width:${(state.mp/state.maxMp)*100}%"></b></i></div>
+      <div class="bar cor">Corruzione ${state.corruption}%<i><b style="width:${state.corruption}%"></b></i></div>
+      <div class="bar">${b.name}: ${Math.max(0,b.hp)}/${b.maxHp}<i><b style="width:${Math.max(0,b.hp/b.maxHp)*100}%;background:#e05263"></b></i></div>
+    `;
+  }
+  function endTurn() {
+    const b = state.battle;
+    if (b.hp <= 0) {
+      state.flags.bossDefeated = true;
+      state.exp += 60;
+      if (state.exp >= 60) { state.level++; state.exp = 0; state.maxHp += 15; state.hp = state.maxHp; state.atk += 4; state.mag += 4; toast(`Level Up! Lv.${state.level}`); }
+      document.getElementById('battleUI').classList.remove('show');
+      state.battle = null; state.mode = 'explore';
+      let id = 'E1', txt = "FINALE 1 — L'Era dell'Aurora.";
+      if (meta.ngPlus > 0 && state.flags.truthFound && Math.abs(state.faction.empire - state.faction.abyss) <= 2) { id = 'E7'; txt = 'FINALE 7 (VERO NG+) — Oltre la Bilancia.'; }
+      else if (state.corruption >= 45) { id = 'E4'; txt = 'FINALE 4 — Nuovo Re dei Demoni.'; }
+      else if (state.faction.abyss >= 2) { id = 'E2'; txt = 'FINALE 2 — Il Sangue delle Tribù.'; }
+      else if (state.faction.syndicate >= 2) { id = 'E3'; txt = 'FINALE 3 — Repubblica del Denaro.'; }
+      if (!meta.endings.includes(id)) { meta.endings.push(id); localStorage.setItem(META_KEY, JSON.stringify(meta)); }
+      saveGame(true);
+      openDialogue([{ speaker: 'Epigono', text: txt }]);
+      return;
+    }
+    if (b.rewound) { b.rewound = false; logB('Frattura Temporale: turno saltato.'); renderBattle(); return; }
+    const dmg = Math.max(5, b.atk + Math.floor(Math.random() * 6) - 4);
+    state.hp = Math.max(20, state.hp - dmg);
+    logB(`${b.name} infligge ${dmg} danni.`);
+    renderBattle();
+  }
+
+  document.getElementById('cmdAtk').onclick = () => { const b = state.battle; const dmg = state.atk + (b.revealed ? 12 : 4); b.hp -= dmg; logB(`Colpisci (-${dmg}).`); endTurn(); };
+  document.getElementById('cmdSkill').onclick = () => { if (state.mp < 10) return toast('MP bassi'); state.mp -= 10; const dmg = Math.round(state.mag * 1.5) + 6; state.battle.hp -= dmg; logB(`${CLASSES[state.classId].skill} (-${dmg}).`); endTurn(); };
+  document.getElementById('cmdCheat').onclick = () => {
+    const p = POWERS[state.powerId]; if (state.mp < p.mpCost) return toast('MP bassi'); state.mp -= p.mpCost;
+    if (state.powerId === 'analysis') { state.battle.revealed = true; state.battle.hp -= 16; logB('Analisi (-16).'); }
+    else if (state.powerId === 'time_rewind') { state.battle.rewound = true; state.hp = Math.min(state.maxHp, state.hp + 15); logB('Rewind (+15 HP).'); }
+    else if (state.powerId === 'instant_craft') { state.potions++; state.battle.hp -= 22; logB('Sintesi (-22, +1 Pozione).'); }
+    else { state.corruption = Math.min(100, state.corruption + 22); state.mp = Math.min(state.maxMp, state.mp + 24); state.battle.hp -= 18; logB('Divoratore (+24 MP, -18).'); }
+    endTurn();
+  };
+  document.getElementById('cmdHeal').onclick = () => { if (state.potions <= 0) return toast('Zero pozioni'); state.potions--; state.hp = Math.min(state.maxHp, state.hp + 45); logB('Pozione (+45 HP).'); endTurn(); };
+
+  function tryMove(dx, dy) {
+    if (state.mode !== 'explore') return;
+    const map = MAPS[state.mapId];
+    const nx = state.player.x + dx, ny = state.player.y + dy;
+    const t = map.grid[ny]?.[nx];
+    if (t === undefined || t === 1) return;
+    if (t === 4 && map.toRight) { state.mapId = map.toRight; state.player.x = 1; state.player.y = 4; toast(MAPS[state.mapId].name); return; }
+    if (t === 5 && map.toLeft) { state.mapId = map.toLeft; state.player.x = 13; state.player.y = 4; toast(MAPS[state.mapId].name); return; }
+    if (map.npcs.some(n => n.x === nx && n.y === ny)) return;
+    state.player.x = nx; state.player.y = ny; state.player.tick++;
+  }
+
+  let cd = 0;
+  function update() {
+    if (cd > 0) cd--;
+    if (state.mode === 'explore' && cd === 0) {
+      if (state.heldDirs.has('up')) { tryMove(0, -1); cd = 10; }
+      else if (state.heldDirs.has('down')) { tryMove(0, 1); cd = 10; }
+      else if (state.heldDirs.has('left')) { tryMove(-1, 0); cd = 10; }
+      else if (state.heldDirs.has('right')) { tryMove(1, 0); cd = 10; }
+    }
+    document.getElementById('touchControls').classList.toggle('hidden', state.mode !== 'explore');
+    document.getElementById('hudStatus').textContent =
+      `${MAPS[state.mapId].name} • Lv.${state.level} ${state.evolved || CLASSES[state.classId].name} • HP ${state.hp}/${state.maxHp} • MP ${state.mp}/${state.maxMp}`;
+  }
+
+  function draw() {
+    const map = MAPS[state.mapId];
+    ctx.fillStyle = '#0d0b14'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const ox = Math.floor((canvas.width - map.grid[0].length * TILE) / 2), oy = 12;
+
+    for (let y = 0; y < map.grid.length; y++) {
+      for (let x = 0; x < map.grid[y].length; x++) {
+        const t = map.grid[y][x], px = ox + x * TILE, py = oy + y * TILE;
+        ctx.fillStyle = (x + y) % 2 === 0 ? map.floor : '#241d38'; ctx.fillRect(px, py, TILE, TILE);
+        if (t === 1) { ctx.fillStyle = map.wall; ctx.fillRect(px, py, TILE, TILE); }
+        if (t === 2) { ctx.fillStyle = '#f0b45a'; ctx.fillRect(px + 11, py + 6, 10, 20); }
+        if (t === 3) { ctx.fillStyle = state.flags.bossDefeated ? '#394867' : '#9b59b6'; ctx.fillRect(px + 4, py + 4, TILE - 8, TILE - 8); }
+        if (t === 4 || t === 5) { ctx.fillStyle = '#48cae4'; ctx.fillRect(px + 6, py + 4, TILE - 12, TILE - 8); }
+      }
+    }
+    map.npcs.forEach(n => {
+      const px = ox + n.x * TILE, py = oy + n.y * TILE;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px + 7, py + 24, 18, 5);
+      ctx.fillStyle = n.color; ctx.fillRect(px + 8, py + 6, 16, 19);
+    });
+
+    // Giocatore con mantello e aura reliquia
+    const ppx = ox + state.player.x * TILE, ppy = oy + state.player.y * TILE;
+    const relic = RELICS.find(r => r.id === state.relicId);
+    const aura = relic?.aura || (state.corruption >= 45 ? '#e05263' : null);
+    if (aura) { ctx.fillStyle = aura; ctx.globalAlpha = 0.28; ctx.fillRect(ppx + 2, ppy + 2, TILE - 4, TILE - 4); ctx.globalAlpha = 1; }
+    const bob = state.player.tick % 2 === 0 ? 0 : -1;
+    ctx.fillStyle = '#2b2440'; ctx.fillRect(ppx + 5, ppy + 12 + bob, 22, 14); // mantello
+    ctx.fillStyle = CLASSES[state.classId].color; ctx.fillRect(ppx + 8, ppy + 6 + bob, 16, 18);
+    ctx.fillStyle = '#ffe0bd'; ctx.fillRect(ppx + 10, ppy + 5 + bob, 12, 8);
+    ctx.fillStyle = '#111'; ctx.fillRect(ppx + 12, ppy + 8 + bob, 2, 2); ctx.fillRect(ppx + 18, ppy + 8 + bob, 2, 2);
+  }
+
+  document.querySelectorAll('.dpad button[data-dir]').forEach(btn => {
+    const dir = btn.dataset.dir;
+    const on = e => { e.preventDefault(); state.heldDirs.add(dir); };
+    const off = () => state.heldDirs.delete(dir);
+    btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off); btn.addEventListener('pointerleave', off); btn.addEventListener('pointercancel', off);
+  });
+  document.getElementById('btnInteract').onclick = interact;
+  document.getElementById('btnActionA').onclick = interact;
+  window.addEventListener('keydown', e => {
+    const m = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right' };
+    if (m[e.code]) state.heldDirs.add(m[e.code]);
+    if (e.code === 'Space' || e.code === 'Enter') { if (state.dialogue) document.getElementById('dlgSkip').click(); else interact(); }
+  });
+  window.addEventListener('keyup', e => {
+    const m = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right' };
+    if (m[e.code]) state.heldDirs.delete(m[e.code]);
+  });
+
+  document.getElementById('btnStart').onclick = () => startNewRun(false);
+  document.getElementById('btnContinue').onclick = () => { if (loadGame()) { document.getElementById('setupOverlay').classList.add('hidden'); state.mode = 'explore'; } };
+  document.getElementById('btnSave').onclick = () => saveGame(false);
+  document.getElementById('btnReset').onclick = () => { localStorage.removeItem(SAVE_KEY); state.mode = 'setup'; document.getElementById('battleUI').classList.remove('show'); document.getElementById('dlgBox').classList.remove('show'); document.getElementById('setupOverlay').classList.remove('hidden'); renderSetup(); };
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+
+  renderSetup();
+  (function loop() { update(); draw(); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>
