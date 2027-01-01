@@ -1,0 +1,10 @@
+{
+  "name": "Aethelgard: L'Eredità della Cenere",
+  "short_name": "Aethelgard",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d0b14",
+  "theme_color": "#0d0b14"
+}
