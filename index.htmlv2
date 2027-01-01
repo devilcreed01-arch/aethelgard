@@ -178,7 +178,6 @@
     { id: 'ash_crown', name: 'Corona di Cenere (+25 HP)', bonus: { maxHp: 25, hp: 25 }, aura: '#e85a6c' }
   ];
 
-  // Sprite 16x16 ASCII (0=trasparente, H=capelli, S=pelle, C=classe/veste, M=mantello, E=occhi, A=accento/arma)
   const CHAR_SPRITE = [
     '....HHHHHHH.....',
     '...HHHHHHHHH....',
